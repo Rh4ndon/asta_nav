@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Student Dashboard | Live Tracking</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://unpkg.com/feather-icons"></script>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        body { 
+            font-family: 'Inter', sans-serif; 
+            background-color: #0f0f1b;
+            padding-bottom: 80px; /* Space for bottom nav */
+        }
+        .dashboard-card {
+            background-color: #1a1a2e;
+            border: 1px solid rgba(128, 0, 128, 0.2);
+            box-shadow: 0 8px 32px 0 rgba(147, 51, 234, 0.1);
+            backdrop-filter: blur(4px);
+        }
+        #map { height: 160px; border-radius: 0.5rem; margin-top: 1rem; width: 100%; z-index: 10; }
+        .toggle-switch { position: relative; display: inline-block; width: 50px; height: 26px; }
+        .toggle-switch input { opacity: 0; width: 0; height: 0; }
+        .slider { position: absolute; cursor: pointer; top: 0; left: 0; right: 0; bottom: 0; background-color: #3b3b6d; transition: .4s; border-radius: 34px; }
+        .slider:before { position: absolute; content: ""; height: 18px; width: 18px; left: 4px; bottom: 4px; background-color: white; transition: .4s; border-radius: 50%; }
+        input:checked + .slider { background: linear-gradient(90deg, #8e2de2, #4a00e0); }
+        input:checked + .slider:before { transform: translateX(24px); }
+        
+        /* Bottom Navigation Styles */
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background-color: #1a1a2e;
+            border-top: 1px solid rgba(128, 0, 128, 0.2);
+            z-index: 1000;
+            box-shadow: 0 -4px 20px 0 rgba(147, 51, 234, 0.15);
+        }
+        .nav-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            flex: 1;
+            padding: 0.75rem 0;
+            color: #9ca3af;
+            transition: all 0.3s ease;
+            text-decoration: none;
+        }
+        .nav-item.active {
+            color: #a855f7;
+        }
+        .nav-item:hover {
+            color: #c084fc;
+        }
+        .nav-item svg {
+            width: 24px;
+            height: 24px;
+            margin-bottom: 0.25rem;
+        }
+        .nav-item span {
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+    </style>
+</head>
+<body class="text-gray-200">
+
+    <div class="min-h-screen">
+        <main class="p-6 lg:p-10">
+            <!-- Top Header -->
+            <header class="flex flex-col sm:flex-row justify-between items-start sm:items-center mb-6">
+                <div>
+                    <h1 class="text-2xl font-bold text-white mb-1 italic">StudentPortal</h1>
+                    <p class="text-gray-400 text-sm">Real-time telemetry and safety dashboard.</p>
+                </div>
+                <div class="flex items-center space-x-4 mt-4 sm:mt-0">
+                    <img src="https://placehold.co/40x40/8e2de2/white?text=A" alt="Profile" id="profile-pic" class="w-10 h-10 rounded-full border-2 border-purple-500">
+                    <div id="sync-status" class="text-[9px] uppercase tracking-widest text-red-500 font-bold bg-red-500/10 px-3 py-1 rounded text-center border border-red-500/20">
+                        Offline
+                    </div>
+                </div>
+            </header>
+
+            <!-- Dashboard Cards -->
+            <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-6">
+                
+                <!-- Privacy Control Card -->
+                <div class="dashboard-card rounded-2xl p-6 flex flex-col justify-between transform hover:scale-[1.02] transition-all">
+                    <div>
+                        <div class="flex items-center justify-between">
+                            <h3 class="text-xl font-semibold text-white">Privacy Control</h3>
+                            <div class="p-3 bg-purple-900/30 rounded-lg"><i data-feather="shield" class="text-purple-400"></i></div>
+                        </div>
+                        <p class="text-gray-400 mt-2 text-sm">Disable this to stop sending your live coordinates to the cloud.</p>
+                    </div>
+                    <div class="mt-6 flex items-center justify-between">
+                        <span id="tracking-status" class="text-lg font-medium text-green-400">Broadcasting</span>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="tracking-toggle" checked>
+                            <span class="slider"></span>
+                        </label>
+                    </div>
+                </div>
+
+                <!-- Location Card -->
+                <div id="location-card" class="dashboard-card rounded-2xl p-6 transform hover:scale-[1.02] transition-all">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-xl font-semibold text-white">Current Location</h3>
+                        <div class="p-3 bg-purple-900/30 rounded-lg"><i data-feather="map-pin" class="text-purple-400"></i></div>
+                    </div>
+                    <div id="map"></div>
+                    <div class="mt-4 flex justify-between text-xs text-gray-400 font-mono">
+                        <div>LAT: <span id="lat" class="text-purple-400">0.00</span></div>
+                        <div>LNG: <span id="lng" class="text-purple-400">0.00</span></div>
+                    </div>
+                </div>
+
+                <!-- Device Status Card -->
+                <div class="dashboard-card rounded-2xl p-6 transform hover:scale-[1.02] transition-all">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-xl font-semibold text-white">Device Status</h3>
+                        <div class="p-3 bg-purple-900/30 rounded-lg"><i data-feather="battery" class="text-purple-400"></i></div>
+                    </div>
+                    <div class="mt-8 text-center">
+                        <div id="battery-level" class="text-5xl font-bold text-green-400">--%</div>
+                        <p class="text-gray-400 mt-2 uppercase tracking-widest text-xs">Battery Remaining</p>
+                    </div>
+                    <div class="mt-6 bg-gray-800/50 rounded-lg p-3 text-sm">
+                        <div class="flex justify-between">
+                            <span class="text-gray-500">Status:</span>
+                            <span id="battery-charging" class="text-white">Standby</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Bottom Navigation -->
+    <nav class="bottom-nav">
+        <div class="flex items-center justify-around max-w-lg mx-auto">
+            <a href="#" class="nav-item active">
+                <i data-feather="home"></i>
+                <span>Home</span>
+            </a>
+            <a href="student_connect.html" class="nav-item">
+                <i data-feather="users"></i>
+                <span>Connect to Parent</span>
+            </a>
+            <a href="student_profile.html" class="nav-item">
+                <i data-feather="user"></i>
+                <span>Profile</span>
+            </a>
+        </div>
+    </nav>
+
+    <script>
+
+    let currentBattery = 0;
+    const studentBattery = document.querySelector('.dashboard-card #battery-level');
+    const studentBatteryCharging = document.querySelector('.dashboard-card #battery-charging');
+
+    // Initialize battery status
+    navigator.getBattery().then((battery) => {
+        // Set initial values
+        updateBatteryDisplay(battery.level * 100, battery.charging);
+        
+        // Listen for battery level changes
+        battery.addEventListener("levelchange", () => {
+            updateBatteryDisplay(battery.level * 100, battery.charging);
+        });
+        
+        // Listen for charging status changes
+        battery.addEventListener("chargingchange", () => {
+            updateBatteryDisplay(battery.level * 100, battery.charging);
+        });
+    });
+
+    function updateBatteryDisplay(level, isCharging) {
+        if (studentBattery) {
+            studentBattery.textContent = Math.round(level) + '%';
+            currentBattery = Math.round(level);
+        }
+        
+        if (studentBatteryCharging) {
+            studentBatteryCharging.textContent = isCharging ? 'Charging' : 'Not Charging';
+        }
+    }
+        
+        //console.log(localStorage);
+        feather.replace();
+
+        // --- FIREBASE INITIALIZATION ---
+        
+        const firebaseConfig = {
+            databaseURL: "https://student-tracker-c60b8-default-rtdb.asia-southeast1.firebasedatabase.app/"
+        };
+        firebase.initializeApp(firebaseConfig);
+        const database = firebase.database();
+        
+        // Connection Monitor
+        const syncStatus = document.getElementById('sync-status');
+        
+        database.ref(".info/connected").on("value", (snap) => {
+            if (snap.val() === true) {
+                syncStatus.innerText = "Online";
+                syncStatus.className = "text-[9px] uppercase tracking-widest text-green-500 font-bold bg-green-500/10 px-3 py-1 rounded text-center border border-green-500/20";
+            } else {
+                syncStatus.innerText = "Offline";
+                syncStatus.className = "text-[9px] uppercase tracking-widest text-red-500 font-bold bg-red-500/10 px-3 py-1 rounded text-center border border-red-500/20";
+            }
+        });
+        
+
+        // --- MAP LOGIC ---
+        const map = L.map('map', { zoomControl: false }).setView([0, 0], 2);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+            attribution: '©OpenStreetMap'
+        }).addTo(map);
+
+        let marker, circle;
+
+        // School polygon
+        var polygon = L.polygon([
+             [15.622743, 121.148123],
+             [15.623294, 121.150273],
+             [15.625066, 121.149663],
+             [15.625833, 121.149315],
+             [15.625458, 121.148722],
+             [15.625278, 121.148353],
+             [15.625481, 121.148015],
+             [15.625239, 121.147320]
+
+        ]).addTo(map);
+        
+        polygon.bindPopup(`<p class="text-sm text-gray-700 mb-1">📍 Bongabon National High School</p>`);
+        
+        // --- STATE VARIABLES ---
+
+const trackingToggle = document.getElementById('tracking-toggle');
+const trackingStatus = document.getElementById('tracking-status');
+const locationCard = document.getElementById('location-card');
+let lastLocationData = null;
+
+if (localStorage.getItem('status') === 'online') {
+    trackingToggle.checked = true;
+    trackingStatus.textContent = 'Broadcasting';
+    trackingStatus.className = 'text-lg font-medium text-green-400';
+    locationCard.style.filter = 'grayscale(0)';
+    locationCard.style.opacity = '1';
+} else {
+    trackingToggle.checked = false;
+    trackingStatus.textContent = 'Not Broadcasting';
+    trackingStatus.className = 'text-lg font-medium text-red-400';
+    locationCard.style.filter = 'grayscale(100%)';
+    locationCard.style.opacity = '0.5';
+}
+// Function to update user status (online/offline)
+async function updateUserStatus(status) {
+    try {
+        const userId = localStorage.getItem('id');
+        if (!userId) {
+            console.error('No user ID found for status update');
+            return false;
+        }
+
+        const formData = new FormData();
+        formData.append('user_id', userId);
+        formData.append('status', status); // 'online' or 'offline'
+        formData.append('timestamp', new Date().toISOString());
+        
+        const response = await fetch('../../controllers/student_status.php', {
+            method: 'POST',
+            body: formData
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+            console.log(`Status updated to: ${status}`);
+            return true;
+        } else {
+            console.error('Failed to update status:', result.message);
+            return false;
+        }
+        
+    } catch (error) {
+        console.error('Error updating user status:', error);
+        return false;
+    }
+}
+
+// Function to send location to backend
+async function sendLocationToBackend(locationData) {
+    try {
+        // Get user data from localStorage
+        const userId = localStorage.getItem('id');
+        const firstName = localStorage.getItem('first_name') || '';
+        const lastName = localStorage.getItem('last_name') || '';
+
+        const formData = new FormData();
+        formData.append('user_id', userId);
+        formData.append('first_name', firstName);
+        formData.append('last_name', lastName);
+        formData.append('lat', locationData.latitude);
+        formData.append('lng', locationData.longitude);
+        formData.append('accuracy', locationData.accuracy || 0);
+        formData.append('battery', currentBattery);
+
+    
+        
+        // Send POST request to backend
+        const response = await fetch('../../controllers/student_location.php', {
+            method: 'POST',
+            body: formData
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+            console.log(result.is_in_school);
+            return true;
+        } else {
+            console.error('Backend error:', result.message);
+            return false;
+        }
+        
+    } catch (error) {
+        console.error('Error sending location to backend:', error);
+        return false;
+    }
+}
+
+// --- GEOLOCATION ---
+let watchId = null; // To store the watchPosition ID
+
+function startLocationWatching() {
+    if (watchId !== null) {
+        // Already watching
+        return;
+    }
+    
+    if ("geolocation" in navigator) {
+        watchId = navigator.geolocation.watchPosition(
+            (pos) => {
+                const { latitude, longitude, accuracy } = pos.coords;
+                
+                // Update display
+                document.getElementById('lat').innerText = latitude.toFixed(4);
+                document.getElementById('lng').innerText = longitude.toFixed(4);
+                
+                // Update Local Map
+                if (marker) {
+                    marker.setLatLng([latitude, longitude]);
+                    circle.setLatLng([latitude, longitude]).setRadius(accuracy);
+                } else {
+                    marker = L.marker([latitude, longitude]).addTo(map);
+                    circle = L.circle([latitude, longitude], { 
+                        radius: accuracy, 
+                        color: '#8e2de2' 
+                    }).addTo(map);
+                    map.setView([latitude, longitude], 15);
+                }
+                
+                // Store last location
+                lastLocationData = { latitude, longitude, accuracy };
+                
+                // Send to backend if tracking is enabled
+                if (trackingToggle.checked) {
+                    sendLocationToBackend({ latitude, longitude, accuracy });
+                }
+            },
+            (error) => {
+                console.error('Geolocation error:', error);
+                // Handle errors appropriately
+            },
+            { 
+                enableHighAccuracy: true,
+                maximumAge: 0, // Always get fresh location
+                timeout: 10000 // 10 second timeout
+            }
+        );
+        
+        console.log('Started watching position with ID:', watchId);
+    }
+}
+
+function stopLocationWatching() {
+    if (watchId !== null) {
+        navigator.geolocation.clearWatch(watchId);
+        watchId = null;
+        console.log('Stopped watching position');
+    }
+}
+
+// --- UI TOGGLE LOGIC ---
+trackingToggle.addEventListener('change', async function() {
+    if (this.checked) {
+        trackingStatus.textContent = 'Broadcasting';
+        trackingStatus.className = 'text-lg font-medium text-green-400';
+        locationCard.style.filter = 'grayscale(0)';
+        locationCard.style.opacity = '1';
+        
+        console.log('Tracking enabled - setting status to online');
+        
+        // Update status to online
+        const statusUpdated = await updateUserStatus('online');
+        if (statusUpdated) {
+            console.log('Status successfully set to online');
+        }
+        
+        // Start watching position if not already
+        if (watchId === null) {
+            startLocationWatching();
+        }
+        
+        // If we already have a location, send it immediately
+        if (lastLocationData) {
+            sendLocationToBackend(lastLocationData);
+        }
+
+        localStorage.setItem('status', 'online');
+        
+    } else {
+        trackingStatus.textContent = 'Hidden';
+        trackingStatus.className = 'text-lg font-medium text-red-400';
+        locationCard.style.filter = 'grayscale(1)';
+        locationCard.style.opacity = '0.4';
+        
+        console.log('Tracking disabled - setting status to offline');
+        
+        // Update status to offline
+        const statusUpdated = await updateUserStatus('offline');
+        if (statusUpdated) {
+            console.log('Status successfully set to offline');
+        }
+
+        localStorage.setItem('status', 'offline');
+        
+        // Don't stop watching position, just don't send to backend
+        // We still want to show location on map even when offline
+    }
+});
+
+// Start location watching on page load
+startLocationWatching();
+
+// Also set initial status based on toggle state
+window.addEventListener('load', async function() {
+    // Set initial status based on toggle state
+    const initialStatus = trackingToggle.checked ? 'online' : 'offline';
+    console.log('Setting initial status to:', initialStatus);
+    
+    await updateUserStatus(initialStatus);
+    
+    // Also update when page becomes visible/hidden
+    document.addEventListener('visibilitychange', async function() {
+        if (document.hidden) {
+            // Page is hidden (user switched tabs or minimized)
+            console.log('Page hidden - setting status to away');
+            if (trackingToggle.checked) {
+                await updateUserStatus('away');
+            }
+        } else {
+            // Page is visible again
+            console.log('Page visible again');
+            if (trackingToggle.checked) {
+                await updateUserStatus('online');
+            }
+        }
+    });
+});
+
+// Handle page unload (user closes tab or navigates away)
+window.addEventListener('beforeunload', async function() {
+    console.log('Page unloading - setting status to offline');
+    await updateUserStatus('offline');
+});
+
+// Optional: Add heartbeat to keep status fresh if user stays online
+let heartbeatInterval = null;
+
+function startHeartbeat() {
+    if (heartbeatInterval) {
+        clearInterval(heartbeatInterval);
+    }
+    
+    // Send heartbeat every 30 seconds if online
+    heartbeatInterval = setInterval(async () => {
+        if (trackingToggle.checked) {
+            await updateUserStatus('online');
+            console.log('Heartbeat sent - status: online');
+        }
+    }, 30000); // 30 seconds
+}
+
+function stopHeartbeat() {
+    if (heartbeatInterval) {
+        clearInterval(heartbeatInterval);
+        heartbeatInterval = null;
+    }
+}
+
+// Start/stop heartbeat based on tracking toggle
+trackingToggle.addEventListener('change', function() {
+    if (this.checked) {
+        startHeartbeat();
+    } else {
+        stopHeartbeat();
+    }
+});
+
+// Initialize heartbeat if tracking is enabled on load
+if (trackingToggle.checked) {
+    startHeartbeat();
+}
+
+        // --- BOTTOM NAV ACTIVE STATE ---
+        const navItems = document.querySelectorAll('.nav-item');
+        navItems.forEach(item => {
+            item.addEventListener('click', function(e) {
+                // Check if this is an internal navigation link (not #)
+                if (this.getAttribute('href') === '#') {
+                    e.preventDefault(); // Only prevent default for # links
+                    navItems.forEach(nav => nav.classList.remove('active'));
+                    this.classList.add('active');
+                }
+            });
+        });
+        // --- WAKE LOCK (Keep app running) ---
+        if ('wakeLock' in navigator) {
+            let wakeLock = null;
+            const requestWakeLock = async () => {
+                try {
+                    wakeLock = await navigator.wakeLock.request('screen');
+                } catch (err) { console.warn("Wake Lock failed"); }
+            };
+            requestWakeLock();
+        }
+
+        //onload document
+        window.onload = function() {
+            const profilePic = localStorage.getItem("profile_photo");
+            const profilePicElement = document.getElementById("profile-pic");
+            if (profilePic && 
+                profilePic !== "null" && 
+                profilePic !== "undefined" && 
+                profilePic.trim() !== "") {
+                
+                // Clean and build the path
+                const cleanPic = profilePic.trim();
+                profilePicElement.src = cleanPic.includes("../uploads/student/") 
+                    ? cleanPic 
+                    : "../uploads/student/" + cleanPic;
+                profilePicElement.onerror = function() {
+                    this.src = "https://placehold.co/40x40/8e2de2/white?text=A";
+                };
+            } else {
+                profilePicElement.src = "https://placehold.co/40x40/8e2de2/white?text=A";
+            }
+
+            
+        }
+    </script>
+    <script src="../assets/js/showNotif.js"></script>
+    <script src="../assets/js/auth.js"></script>
+</body>
+</html>

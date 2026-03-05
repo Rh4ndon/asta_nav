@@ -1,0 +1,295 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title> - Create Account</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        dark: {
+                            bg: '#120b1e', // Deep purple-black base
+                            card: '#1e162e', // Deep purple card base
+                            input: '#2d2445', // Lighter purple input
+                            border: '#5b4a8f' // Purple border
+                        },
+                        student: {
+                            main: '#a855f7', // Purple-500 (Brighter)
+                            glow: 'rgba(168, 85, 247, 0.5)'
+                        },
+                        parent: {
+                            main: '#3b82f6', // Blue-500
+                            glow: 'rgba(59, 130, 246, 0.5)'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    animation: {
+                        'fade-in': 'fadeIn 0.5s ease-out forwards',
+                    },
+                    keyframes: {
+                        fadeIn: {
+                            '0%': { opacity: '0', transform: 'translateY(10px)' },
+                            '100%': { opacity: '1', transform: 'translateY(0)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #120b1e; /* Match tailwind dark.bg */
+            background-image: 
+                radial-gradient(circle at 15% 25%, rgba(168, 85, 247, 0.25) 0%, transparent 40%),
+                radial-gradient(circle at 85% 75%, rgba(139, 92, 246, 0.15) 0%, transparent 40%);
+        }
+        
+        .glass-panel {
+            background-color: rgba(30, 22, 46, 0.85); /* More transparent, purpler */
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(139, 92, 246, 0.2); /* Purple border */
+            box-shadow: 0 0 50px rgba(88, 28, 135, 0.3); /* Deep purple shadow */
+        }
+
+        .form-input {
+            background-color: rgba(45, 36, 69, 0.6); /* Semi-transparent purple input */
+            border: 1px solid #5b4a8f;
+            transition: all 0.3s ease;
+        }
+        
+        .form-input::placeholder {
+            color: #9ca3af;
+        }
+
+        /* Student Focus State */
+        .student-active .form-input:focus {
+            border-color: #d8b4fe; /* Light purple */
+            box-shadow: 0 0 0 4px rgba(168, 85, 247, 0.25);
+            background-color: rgba(45, 36, 69, 0.9);
+        }
+
+        /* Parent Focus State */
+        .parent-active .form-input:focus {
+            border-color: #60a5fa; /* Light blue */
+            box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.25);
+            background-color: rgba(45, 36, 69, 0.9);
+        }
+
+        .tab-btn {
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Animated underline for tabs */
+        .tab-btn::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            width: 0;
+            height: 3px;
+            background-color: currentColor;
+            transition: all 0.3s ease;
+            transform: translateX(-50%);
+        }
+
+        .tab-btn.active::after {
+            width: 100%;
+        }
+
+        /* Custom Scrollbar for terms text area if needed */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e162e; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #5b4a8f; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #7c6ab3; 
+        }
+    </style>
+</head>
+<body class="text-gray-200 flex items-center justify-center min-h-screen p-4 sm:p-6">
+
+    <div class="w-full max-w-2xl mx-auto animate-fade-in relative z-10">
+        
+        <!-- Header Section -->
+        <div class="text-center mb-8">
+            <h1 class="text-4xl md:text-5xl font-bold text-white tracking-tight drop-shadow-lg">
+                <span class="bg-clip-text text-transparent bg-gradient-to-r from-purple-400 via-fuchsia-400 to-purple-400">
+                    ASTANAV
+                </span>
+            </h1>
+            <p class="text-purple-200/70 mt-2 text-lg">Verify Your Account</p>
+            <p class="text-purple-200/70 mt-2 text-lg">Please enter the OTP sent to your email.</p>
+        </div>
+
+        <!-- Main Card -->
+        <div class="glass-panel rounded-2xl overflow-hidden student-active transition-colors duration-500" id="mainCard">
+
+            <div class="p-8 sm:p-10">
+                
+                <!-- Dynamic Form Container -->
+                <form id="authForm" class="space-y-5">
+
+                    <input type="hidden" name="role" id="role">
+
+                    <!-- Shared Field: Email -->
+                    <div>
+                        <label class="block text-sm font-medium text-purple-200/70 mb-1 ml-1">OTP Code</label>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                <i class="fa-solid fa-envelope text-gray-500 group-focus-within:text-purple-400"></i>
+                            </div>
+                            <input type="text" name="otp" id="otp" required placeholder="********"
+                                   class="form-input w-full pl-10 pr-4 py-3 rounded-lg text-white placeholder-gray-500 focus:outline-none">
+                        </div>
+                    </div>            
+
+                    <!-- Submit Button -->
+                    <button type="submit" id="submit-btn"
+                            class="w-full font-bold py-4 px-4 rounded-xl text-white shadow-lg transform transition-all duration-300 hover:scale-[1.02] active:scale-[0.98] mt-4 flex items-center justify-center gap-2 bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:shadow-purple-500/40">
+                        <span>Verify</span>
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+
+                </form>
+
+                <!-- Footer Link -->
+                <p class="mt-8 text-center text-sm text-purple-300/50">
+                    Having a problem?
+                    <button type="button" onclick="goBack()" id="login-link" class="font-semibold hover:underline transition-colors text-purple-400">
+                        Go Back
+                    </button>
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Notification Toast -->
+    <div id="notification" class="fixed top-5 right-5 transform translate-x-full transition-transform duration-300 z-50 bg-[#1e162e] border-l-4 border-green-500 text-white px-6 py-4 rounded shadow-2xl flex items-center gap-3 border border-purple-500/20">
+        <i class="fa-solid fa-circle-check text-green-500 text-xl"></i>
+        <div>
+            <h4 class="font-bold text-sm">Success</h4>
+            <p class="text-xs text-gray-300">Account created successfully!</p>
+        </div>
+    </div>
+
+    <script>
+
+        const otp = localStorage.getItem('otp');
+        const role = localStorage.getItem('role');
+        const card = document.getElementById('mainCard');
+        const tabStudent = document.getElementById('tab-student');
+        const tabParent = document.getElementById('tab-parent');
+        
+        // Fields to toggle
+        const studentField = document.getElementById('student-only-field');
+        const parentField = document.getElementById('parent-only-field');
+        
+        // Interactive Elements
+        const submitBtn = document.getElementById('submit-btn');
+        const termsLink = document.getElementById('terms-link');
+        const privacyLink = document.getElementById('privacy-link');
+        const loginLink = document.getElementById('login-link');
+        const termsCheckbox = document.getElementById('terms');
+        const passwordStrength = document.getElementById('password-strength');
+
+
+        function goBack() {
+            localStorage.clear();
+            sessionStorage.clear();
+            window.location.href = 'index.html';
+        }
+       
+        // Submit Form
+         document.getElementById('authForm').addEventListener('submit', function(event) {
+            event.preventDefault();
+            const btnHtml = submitBtn.innerHTML;
+            submitBtn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Processing...';
+            submitBtn.disabled = true;
+
+            const formData = new FormData(this);
+            formData.append('role', localStorage.getItem('role'));   
+            formData.append('first_name', localStorage.getItem('first_name'));
+            formData.append('last_name', localStorage.getItem('last_name'));
+            formData.append('email', localStorage.getItem('email'));
+            formData.append('password', localStorage.getItem('password'));
+            formData.append('student_phone_number', localStorage.getItem('student_phone_number'));
+            formData.append('parent_phone_number', localStorage.getItem('parent_phone_number'));
+            formData.append('gender', localStorage.getItem('gender'));
+
+            if (otp === formData.get('otp')) {
+
+                 fetch('controllers/register.php', {
+                    method: 'POST',
+                    body: formData,
+                    enctype: 'multipart/form-data'
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success === true) {
+                        showNotif('Account created successfully', 'success');
+                        localStorage.removeItem('password');
+                        localStorage.removeItem('otp');
+                        localStorage.setItem('id', data.id);
+                        localStorage.setItem('is_logged_in', true);
+                        // Reset button
+                        submitBtn.innerHTML = btnHtml;
+                        submitBtn.disabled = false;
+                        setTimeout(() => {
+                            if (role === 'student') {
+                                localStorage.removeItem('parent_phone_number');
+                                localStorage.setItem('unique_id', data.unique_id);
+                                localStorage.setItem('status', 'online');
+                                window.location.href = 'view/student/student_dashboard.html?msg=Student account created successfully';
+                            } else {
+                                localStorage.removeItem('student_phone_number');
+                                window.location.href = 'view/parent/parent_dashboard.html?msg=Parent account created successfully';
+                            }
+                        }, 2000);
+                    } else {
+                        showNotif((data.error || 'Failed to create account'), 'danger');
+                        // Reset button
+                        submitBtn.innerHTML = btnHtml;
+                        submitBtn.disabled = false;
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    showNotif('An error occurred while creating account', 'danger');
+                    // Reset button
+                    submitBtn.innerHTML = btnHtml;
+                    submitBtn.disabled = false;
+                });
+                
+            } else{
+                showNotif('Invalid OTP', 'danger');
+                // Reset button
+                submitBtn.innerHTML = btnHtml;
+                submitBtn.disabled = false;
+            }
+
+        });
+    </script>
+    <script src="view/assets/js/showNotif.js"></script>
+</body>
+</html>
+
+

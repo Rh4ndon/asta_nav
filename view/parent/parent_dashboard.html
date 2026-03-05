@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Parent Dashboard | Geofence Control</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/feather-icons"></script>
+    
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.css" />
+
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-app-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/9.22.1/firebase-database-compat.js"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+    <style>
+        body { 
+            font-family: 'Inter', sans-serif; 
+            background-color: #0f0f1b;
+            padding-bottom: 80px;
+        }
+        
+        .dashboard-card { 
+            background-color: #1a1a2e; 
+            border: 1px solid rgba(128, 0, 128, 0.2); 
+            box-shadow: 0 8px 3px 0 rgba(147, 51, 234, 0.05); 
+        }
+        
+        #map { height: 450px; width: 100%; border-radius: 1rem; border: 1px solid rgba(128, 0, 128, 0.3); z-index: 1; }
+        
+        .custom-btn { background: linear-gradient(90deg, #8e2de2, #4a00e0); transition: all 0.3s ease; }
+        .custom-btn:hover { transform: translateY(-2px); box-shadow: 0 4px 15px rgba(142, 45, 226, 0.4); }
+        .battery-bar { transition: width 0.5s ease-in-out; }
+        
+        .modal-enter { opacity: 0; pointer-events: none; transform: scale(0.95); transition: all 0.3s ease; }
+        .modal-active { opacity: 1; pointer-events: auto; transform: scale(1); }
+        
+        .dropdown-enter { 
+            opacity: 0; 
+            transform: translateY(-10px) scale(0.95); 
+            pointer-events: none; 
+            display: none; 
+        }
+        .dropdown-active { 
+            opacity: 1; 
+            transform: translateY(0) scale(1); 
+            pointer-events: auto; 
+            display: block;
+        }
+
+        .focus-btn {
+            position: absolute;
+            bottom: 20px;
+            left: 20px;
+            z-index: 1000;
+            background: #1a1a2e;
+            border: 2px solid #8e2de2;
+            color: white;
+            padding: 12px;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+        }
+        .focus-btn:hover { background: #8e2de2; transform: scale(1.1); }
+
+        .custom-pin {
+            background-color: #4a00e0;
+            border: 3px solid #ffffff;
+            border-radius: 50%;
+            box-shadow: 0 0 15px rgba(142, 45, 226, 0.8);
+            animation: pulse-purple 2s infinite;
+        }
+        
+        @keyframes pulse-purple {
+            0% { box-shadow: 0 0 0 0 rgba(142, 45, 226, 0.7); }
+            70% { box-shadow: 0 0 0 15px rgba(142, 45, 226, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(142, 45, 226, 0); }
+        }
+
+        .leaflet-draw-toolbar a { background-color: #1a1a2e; border-color: #4a00e0; color: white; }
+        .leaflet-draw-toolbar a:hover { background-color: #4a00e0; }
+        .leaflet-draw-actions li { background-color: #1a1a2e; color: white; }
+        .leaflet-draw-actions a { background-color: #2c2c54; color: white; }
+
+        ::-webkit-scrollbar { width: 8px; }
+        ::-webkit-scrollbar-track { background: #0f0f1b; }
+        ::-webkit-scrollbar-thumb { background: #2c2c54; border-radius: 4px; }
+        ::-webkit-scrollbar-thumb:hover { background: #4a00e0; }
+
+        /* History Path Line */
+        .history-path {
+            stroke: #8e2de2;
+            stroke-width: 3;
+            fill: none;
+            stroke-dasharray: 5, 10;
+            animation: dash 20s linear infinite;
+        }
+        
+        @keyframes dash {
+            to {
+                stroke-dashoffset: -100;
+            }
+        }
+
+        /* Custom Range Slider Styling */
+        #playback-slider {
+            -webkit-appearance: none;
+            width: 100%;
+            height: 6px;
+            border-radius: 3px;
+            background: linear-gradient(to right, #2c2c54 0%, #2c2c54 100%);
+            outline: none;
+            opacity: 0.7;
+            transition: opacity .2s;
+        }
+
+        #playback-slider:hover {
+            opacity: 1;
+        }
+
+        #playback-slider::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #8e2de2, #4a00e0);
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(142, 45, 226, 0.5);
+        }
+
+        #playback-slider::-moz-range-thumb {
+            width: 20px;
+            height: 20px;
+            border-radius: 50%;
+            background: linear-gradient(135deg, #8e2de2, #4a00e0);
+            cursor: pointer;
+            box-shadow: 0 0 10px rgba(142, 45, 226, 0.5);
+        }
+
+        .bottom-nav {
+            position: fixed;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            background-color: #1a1a2e;
+            border-top: 1px solid rgba(128, 0, 128, 0.2);
+            z-index: 1000;
+            box-shadow: 0 -4px 20px 0 rgba(147, 51, 234, 0.15);
+        }
+        .nav-item {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            flex: 1;
+            padding: 0.75rem 0;
+            color: #9ca3af;
+            transition: all 0.3s ease;
+            text-decoration: none;
+            cursor: pointer;
+        }
+        .nav-item.active {
+            color: #a855f7;
+        }
+        .nav-item:hover {
+            color: #c084fc;
+        }
+        .nav-item svg {
+            width: 24px;
+            height: 24px;
+            margin-bottom: 0.25rem;
+        }
+        .nav-item span {
+            font-size: 0.75rem;
+            font-weight: 500;
+        }
+    </style>
+</head>
+<body class="text-gray-200">
+
+    <div class="min-h-screen">
+        <main class="overflow-y-auto">
+            <div class="p-4 sm:p-6 lg:p-10 pb-6">
+            
+                <header class="flex flex-row justify-between items-center mb-8 relative z-50">
+                    <div class="mr-2">
+                        <h1 class="text-xl sm:text-2xl font-bold text-white mb-1 italic flex items-center gap-2">
+                            <i data-feather="hexagon" class="text-purple-500 fill-purple-500/20 w-6 h-6"></i> ParentPortal
+                        </h1>
+                        <p class="text-xs sm:text-sm text-gray-400">Live tracking & geofence.</p>
+                    </div>
+                     
+                    <div class="relative shrink-0">
+                        <div class="relative group cursor-pointer transition-transform hover:scale-105" id="profile-trigger">
+                            <div class="absolute -inset-0.5 bg-gradient-to-r from-purple-600 to-blue-600 rounded-full opacity-75 blur-[2px] group-hover:opacity-100 transition duration-200"></div>
+                            <img src="https://placehold.co/40x40/4a00e0/white?text=P" alt="Profile" id="profile-pic" class="relative w-10 h-10 rounded-full border-2 border-[#1a1a2e]">
+                            <div class="absolute -bottom-1 -right-1 bg-green-500 w-3 h-3 rounded-full border-2 border-[#1a1a2e]"></div>
+                        </div>
+                    </div>
+                </header>
+
+                <div id="empty-state" class="flex flex-col items-center justify-center h-[50vh] text-center p-6">
+                    <div class="w-24 h-24 bg-[#1a1a2e] border-2 border-dashed border-purple-500/30 rounded-full flex items-center justify-center mb-6 animate-bounce">
+                        <i data-feather="user-plus" class="text-purple-400 w-10 h-10"></i>
+                    </div>
+                    <h3 class="text-2xl font-bold text-white mb-2">No Student Connected</h3>
+                    <p class="text-gray-400 max-w-md mb-8">Enter the unique student ID (1234567890) to begin monitoring.</p>
+                    <a href="parent_connect.html" id="main-connect-btn" class="custom-btn text-white font-bold py-3 px-8 rounded-xl flex items-center space-x-2">
+                        <i data-feather="link"></i><span>Connect Student</span>
+                    </a>
+                </div>
+
+                <div id="dashboard-content" class="grid grid-cols-1 xl:grid-cols-3 gap-8 pb-10">
+                    
+                    <div class="xl:col-span-1 flex flex-col gap-8">
+                        <div class="dashboard-card rounded-2xl p-6 relative overflow-hidden">
+                            <div class="absolute top-0 right-0 w-20 h-20 bg-purple-600/10 rounded-bl-full -mr-4 -mt-4"></div>
+                            <div class="flex items-center space-x-4 mb-6 relative z-10">
+                                 <img src="https://placehold.co/64x64/8e2de2/white?text=A" id="student-profile-pic" class="w-16 h-16 rounded-full border-2 border-purple-400 shadow-[0_0_15px_rgba(142,45,226,0.5)]">
+                                 <div>
+                                    <p class="text-lg font-bold text-white">Archean Alcantara</p>
+                                    <p id="location-status" class="text-sm font-medium text-green-400 tracking-wide flex items-center gap-1">
+                                        <span class="relative flex h-2 w-2">
+                                          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+                                          <span class="relative inline-flex rounded-full h-2 w-2 bg-green-500"></span>
+                                        </span>
+                                        Tracking Active
+                                    </p>
+                                 </div>
+                            </div>
+                            <div class="mt-6 border-t border-purple-800/20 pt-4">
+                                <div class="flex items-center justify-between mb-2">
+                                    <span class="text-xs text-gray-400 uppercase tracking-widest">Battery Level</span>
+                                    <span id="battery-level" class="text-sm font-bold text-white">--%</span>
+                                </div>
+                                <div class="w-full bg-[#2c2c54] rounded-full h-1.5 overflow-hidden">
+                                    <div id="battery-bar" class="battery-bar h-1.5 rounded-full bg-green-500 shadow-[0_0_10px_rgba(34,197,94,0.5)]" style="width: 0%"></div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="hidden dashboard-card rounded-2xl p-6 flex flex-col h-[250px]" id="alertCard">
+                             <div class="flex justify-between items-center mb-4">
+                                 <h3 class="text-xl font-semibold text-white">Recent Alerts</h3>
+                                 <span class="text-xs bg-purple-500/20 text-purple-300 px-2 py-1 rounded">Today</span>
+                             </div>
+                             <div id="alert-list" class="space-y-3 overflow-y-auto pr-2 custom-scroll flex-1">
+                                <p class="text-gray-500 text-xs italic text-center mt-10">No security alerts triggered yet.</p>
+                             </div>
+                        </div>
+                    </div>
+
+                    <div class="xl:col-span-2 dashboard-card rounded-2xl p-4 flex flex-col gap-4">
+                        <div class="relative w-full">
+                            <div id="map"></div>
+                            <button id="focus-student-btn" class="focus-btn" title="Center on Student">
+                                <i data-feather="crosshair"></i>
+                            </button>
+                        </div>
+
+                        <div class="bg-[#0f0f1b] border border-purple-500/20 rounded-xl p-5 flex flex-col justify-center shadow-inner">
+                            <div class="flex justify-between items-end mb-3">
+                                <div>
+                                    <h4 class="text-white font-bold text-sm flex items-center gap-2">
+                                        <i data-feather="clock" class="w-4 h-4 text-purple-400"></i> Location History
+                                    </h4>
+                                    <p class="text-xs text-gray-400">Drag slider to view past locations</p>
+                                </div>
+                                <div class="text-right">
+                                    <span id="playback-time" class="text-xl font-mono font-bold text-purple-400 text-shadow-purple">LIVE</span>
+                                </div>
+                            </div>
+                            
+                            <div class="flex items-center space-x-4">
+                                <button id="play-pause-btn" class="w-10 h-10 rounded-full bg-gradient-to-br from-white/10 to-transparent hover:from-purple-500 hover:to-blue-500 border border-white/10 flex items-center justify-center text-white shrink-0 transition-all duration-300">
+                                    <i data-feather="play" class="fill-current w-4 h-4 ml-0.5"></i>
+                                </button>
+                                <div class="flex-1 relative">
+                                    <input type="range" id="playback-slider" min="0" max="100" value="100" step="1">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Bottom Navigation -->
+    <nav class="bottom-nav">
+        <div class="flex items-center justify-around max-w-lg mx-auto">
+            <div class="nav-item active">
+                <i data-feather="map"></i>
+                <span>Map</span>
+            </div>
+            
+            <a href="parent_connect.html" class="nav-item">
+                <i data-feather="settings"></i>
+                <span>Connect to Student</span>
+            </a>
+            <a href="parent_profile.html" class="nav-item">
+                <i data-feather="user"></i>
+                <span>Profile</span>
+            </a>
+        </div>
+    </nav>
+
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet.draw/1.0.4/leaflet.draw.js"></script>
+    <script src='https://unpkg.com/@turf/turf@6/turf.min.js'></script>
+
+    <script>
+        feather.replace();
+
+        const parent_id = localStorage.getItem('id');
+
+        // Initialize map
+        const map = L.map('map').setView([15.624602430934726, 121.14758623558237], 14);
+        L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png').addTo(map);
+
+        let students = {};
+        let studentMarkers = {};
+        let studentHistory = {};
+        let historyPolyline = null;
+        let historyMarker = null;
+        let isPlayingHistory = false;
+        let currentHistoryIndex = 0;
+        let playbackInterval = null;
+        let zoomLevel = 14;
+        let userSetView = false;
+        let savedMapCenter = null;
+        let savedMapZoom = null;
+
+        // Listen to map interactions
+        map.on('zoomend', function() {
+            if (userSetView) {
+                savedMapZoom = map.getZoom();
+            }
+        });
+
+        map.on('moveend', function() {
+            if (userSetView) {
+                savedMapCenter = map.getCenter();
+            }
+        });
+
+        map.on('drag', function() {
+            userSetView = true;
+        });
+
+        map.on('zoom', function() {
+            userSetView = true;
+        });
+
+        // School polygon
+        var polygon = L.polygon([
+             [15.622743, 121.148123],
+             [15.623294, 121.150273],
+             [15.625066, 121.149663],
+             [15.625833, 121.149315],
+             [15.625458, 121.148722],
+             [15.625278, 121.148353],
+             [15.625481, 121.148015],
+             [15.625239, 121.147320]
+        ]).addTo(map);
+        
+        polygon.bindPopup(`<p class="text-sm text-gray-700 mb-1">📍 Bongabon National High School</p>`);
+
+        // Load student location history
+        function loadStudentsHistory() {
+            const parent_id = localStorage.getItem('id');
+            
+            if (!parent_id) {
+                return;
+            }
+
+            fetch("../../controllers/parent_navigate_students_history.php?parent_id=" + parent_id)
+                .then(response => response.json())
+                .then(data => {
+                    //console.log('History API Response:', data);
+                    
+                    if (data.success && data.students && data.students.length > 0) {
+                        data.students.forEach(student => {
+                            if (student.location_history && student.location_history.length > 0) {
+                                studentHistory[student.student_id] = student.location_history;
+                                //console.log(`Loaded ${student.location_history.length} history points for student ${student.student_id}`);
+                            }
+                        });
+                    }
+                }).catch(error => {
+                    //console.error('Error fetching student history:', error);
+                });
+        }
+
+        // Load current student locations
+        function loadStudents() {
+            const parent_id = localStorage.getItem('id');
+            
+            if (!parent_id) {
+                showEmptyState();
+                return;
+            }
+
+            fetch("../../controllers/parent_navigate_students.php?parent_id=" + parent_id)
+                .then(response => response.json())
+                .then(data => {
+                    //console.log('API Response:', data);
+                    
+                    if (data.success && data.students && data.students.length > 0) {
+                        students = {};
+                        data.students.forEach(student => {
+                            if (student.lat && student.lng) {
+                                students[student.student_id] = {
+                                    name: student.first_name + " " + student.last_name,
+                                    first_name: student.first_name,
+                                    last_name: student.last_name,
+                                    address: student.address || 'Address not available',
+                                    coords: [parseFloat(student.lat), parseFloat(student.lng)],
+                                    email: student.email,
+                                    phone: student.phone_number,
+                                    profile_photo: student.profile_photo,
+                                    gender: student.gender,
+                                    battery: student.battery
+                                };
+                            }
+                        });
+                        
+                        if (Object.keys(students).length > 0) {
+                            showDashboard();
+                            if (!isPlayingHistory) {
+                                addStudentMarkers();
+                            }
+                        } else {
+                            showEmptyState();
+                        }
+                    } else {
+                        showEmptyState();
+                    }
+                })
+                .catch(error => {
+                    console.error('Fetch error:', error);
+                    showEmptyState();
+                });
+        }
+
+        // Add student markers to map
+        function addStudentMarkers() {
+            if (userSetView && !savedMapCenter) {
+                savedMapCenter = map.getCenter();
+                savedMapZoom = map.getZoom();
+            }
+            
+            for (const id in studentMarkers) {
+                if (studentMarkers[id]) {
+                    map.removeLayer(studentMarkers[id]);
+                }
+            }
+            studentMarkers = {};
+            
+            for (const id in students) {
+                const student = students[id];
+                
+                const customIcon = L.divIcon({
+                    html: `
+                        <div class="relative">
+                            <div class="w-8 h-8 rounded-full overflow-hidden border-2 border-purple-500 shadow-lg">
+                                ${student.profile_photo ? 
+                                    `<img src="../uploads/student/${student.profile_photo}" 
+                                          class="w-full h-full object-cover"
+                                          alt="${student.name}"
+                                          onerror="this.src='https://placehold.co/32x32/8e2de2/white?text=${student.first_name.charAt(0)}'" />` : 
+                                    `<div class="w-full h-full bg-purple-600 flex items-center justify-center text-white font-bold text-xs">
+                                        ${student.first_name.charAt(0)}
+                                     </div>`
+                                }
+                            </div>
+                            <div class="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-green-500 rounded-full border-2 border-white"></div>
+                        </div>
+                    `,
+                    className: 'student-marker',
+                    iconSize: [32, 32],
+                    iconAnchor: [16, 32],
+                    popupAnchor: [0, -32]
+                });
+                
+                studentMarkers[id] = L.marker(student.coords, { icon: customIcon })
+                    .addTo(map)
+                    .bindPopup(`
+                        <div class="p-2 min-w-[200px]">
+                            <div class="flex items-center space-x-3 mb-2">
+                                <div class="w-10 h-10 rounded-full overflow-hidden">
+                                    ${student.profile_photo ? 
+                                        `<img src="../uploads/student/${student.profile_photo}" 
+                                              class="w-full h-full object-cover"
+                                              alt="${student.name}" />` : 
+                                        `<div class="w-full h-full bg-purple-600 flex items-center justify-center text-white font-bold">
+                                            ${student.first_name.charAt(0)}
+                                         </div>`
+                                    }
+                                </div>
+                                <div>
+                                    <h3 class="font-bold text-purple-700">${student.name}</h3>
+                                </div>
+                            </div>
+                            ${student.phone ? `<p class="text-sm text-gray-700 mb-1">📱 ${student.phone}</p>` : ''}
+                            ${student.email ? `<p class="text-sm text-gray-700 mb-1">✉️ ${student.email}</p>` : ''}
+                        </div>
+                    `);
+            }
+            
+            if (savedMapCenter && savedMapZoom) {
+                map.setView(savedMapCenter, savedMapZoom);
+            } else if (!userSetView && Object.keys(studentMarkers).length > 0) {
+                const bounds = L.latLngBounds(Object.values(students).map(s => s.coords));
+                map.fitBounds(bounds, { padding: [50, 50] });
+            }
+        }
+
+        // Play/Pause button handler
+        document.getElementById('play-pause-btn').addEventListener('click', function() {
+            const btn = this;
+            const icon = btn.querySelector('i');
+            
+            if (!isPlayingHistory) {
+                // Start playing history
+                const firstStudentId = Object.keys(students)[0];
+                if (!studentHistory[firstStudentId] || studentHistory[firstStudentId].length === 0) {
+                    showAlert('No location history available for this student.', 'error');
+                    return;
+                }
+                
+                isPlayingHistory = true;
+                // Change icon to pause
+                btn.innerHTML = '<i data-feather="pause" class="fill-current w-4 h-4"></i>';
+                feather.replace();
+                
+                // Hide live markers
+                for (const id in studentMarkers) {
+                    if (studentMarkers[id]) {
+                        map.removeLayer(studentMarkers[id]);
+                    }
+                }
+                
+                // Start playback
+                startHistoryPlayback(firstStudentId);
+                
+                // Update status
+                document.getElementById('location-status').innerHTML = `
+                    <span class="relative flex h-2 w-2">
+                      <span class="absolute inline-flex h-full w-full rounded-full bg-blue-400 opacity-75"></span>
+                      <span class="relative inline-flex rounded-full h-2 w-2 bg-blue-500"></span>
+                    </span>
+                    Playing History
+                `;
+                
+            } else {
+                // Stop playing history
+                stopHistoryPlayback();
+                
+                isPlayingHistory = false;
+                // Change icon to play
+                btn.innerHTML = '<i data-feather="play" class="fill-current w-4 h-4 ml-0.5"></i>';
+                feather.replace();
+                
+                // Show live markers again
+                addStudentMarkers();
+                
+                // Update status
+                document.getElementById('location-status').innerHTML = `
+                    <span class="relative flex h-2 w-2">
+                      <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
+                      <span class="relative inline-flex rounded-full h-2 w-2 bg-green-500"></span>
+                    </span>
+                    Tracking Active
+                `;
+                
+                document.getElementById('playback-time').textContent = 'LIVE';
+            }
+        });
+
+        // Slider handler
+        document.getElementById('playback-slider').addEventListener('input', function(e) {
+            if (!isPlayingHistory) return;
+            
+            const firstStudentId = Object.keys(students)[0];
+            const history = studentHistory[firstStudentId];
+            
+            if (!history || history.length === 0) return;
+            
+            const sliderValue = parseInt(e.target.value);
+            const index = Math.floor((sliderValue / 100) * (history.length - 1));
+            
+            currentHistoryIndex = index;
+            updateHistoryPosition(firstStudentId, index);
+        });
+
+        function startHistoryPlayback(studentId) {
+            const history = studentHistory[studentId];
+            if (!history || history.length === 0) return;
+            
+            currentHistoryIndex = 0;
+            
+            // Draw path
+            const pathCoords = history.map(h => [h.lat, h.lng]);
+            historyPolyline = L.polyline(pathCoords, {
+                color: '#8e2de2',
+                weight: 3,
+                opacity: 0.7,
+                dashArray: '10, 10'
+            }).addTo(map);
+            
+            // Create history marker
+            const student = students[studentId];
+            const historyIcon = L.divIcon({
+                html: `
+                    <div class="relative">
+                        <div class="w-8 h-8 rounded-full overflow-hidden border-2 border-blue-500 shadow-lg">
+                            ${student.profile_photo ? 
+                                `<img src="../uploads/student/${student.profile_photo}" 
+                                      class="w-full h-full object-cover"
+                                      alt="${student.name}" />` : 
+                                `<div class="w-full h-full bg-blue-600 flex items-center justify-center text-white font-bold text-xs">
+                                    ${student.first_name.charAt(0)}
+                                 </div>`
+                            }
+                        </div>
+                    </div>
+                `,
+                className: 'history-marker',
+                iconSize: [32, 32],
+                iconAnchor: [16, 32]
+            });
+            
+            historyMarker = L.marker([history[0].lat, history[0].lng], { icon: historyIcon }).addTo(map);
+            
+            // Fit bounds to show entire path
+            map.fitBounds(historyPolyline.getBounds(), { padding: [50, 50] });
+            
+            // Start animation
+            playbackInterval = setInterval(() => {
+                currentHistoryIndex++;
+                
+                if (currentHistoryIndex >= history.length) {
+                    currentHistoryIndex = 0; // Loop back to start
+                }
+                
+                updateHistoryPosition(studentId, currentHistoryIndex);
+                
+                // Update slider
+                const sliderValue = (currentHistoryIndex / (history.length - 1)) * 100;
+                document.getElementById('playback-slider').value = sliderValue;
+                
+            }, 1000); // Move every 1 second
+        }
+
+        function updateHistoryPosition(studentId, index) {
+            const history = studentHistory[studentId];
+            if (!history || !historyMarker) return;
+            
+            const point = history[index];
+            historyMarker.setLatLng([point.lat, point.lng]);
+            
+            // Update time and date display
+            const timestamp = new Date(point.timestamp);
+            const dateTimeStr = timestamp.toLocaleString('en-US', { 
+                year: 'numeric',
+                month: 'numeric',
+                day: 'numeric',
+                hour: '2-digit', 
+                minute: '2-digit',
+                hour12: true
+            }).replace(/,([^,]+)$/, '$1');
+            document.getElementById('playback-time').textContent = dateTimeStr;
+            
+            // Update battery if available
+            if (point.battery) {
+                document.getElementById('battery-level').textContent = point.battery + '%';
+                document.getElementById('battery-bar').style.width = point.battery + '%';
+            }
+        }
+
+        function stopHistoryPlayback() {
+            if (playbackInterval) {
+                clearInterval(playbackInterval);
+                playbackInterval = null;
+            }
+            
+            if (historyPolyline) {
+                map.removeLayer(historyPolyline);
+                historyPolyline = null;
+            }
+            
+            if (historyMarker) {
+                map.removeLayer(historyMarker);
+                historyMarker = null;
+            }
+            
+            currentHistoryIndex = 0;
+            document.getElementById('playback-slider').value = 100;
+        }
+
+        function showDashboard() {
+            const emptyState = document.getElementById('empty-state');
+            const dashboardContent = document.getElementById('dashboard-content');
+            
+            if (emptyState) emptyState.classList.add('hidden');
+            if (dashboardContent) dashboardContent.classList.remove('hidden');
+            
+            const firstStudent = Object.values(students)[0];
+            if (firstStudent) {
+                const studentNameElement = document.querySelector('.dashboard-card .text-lg.font-bold');
+                const studentProfilePic = document.querySelector('.dashboard-card #student-profile-pic');
+                const studentBattery = document.querySelector('.dashboard-card #battery-level');
+                const studentBatteryBar = document.querySelector('.dashboard-card #battery-bar');
+                
+                if (studentNameElement) {
+                    studentNameElement.textContent = firstStudent.name;
+                }
+                if (studentProfilePic) {
+                    studentProfilePic.src = `../uploads/student/${firstStudent.profile_photo}`;
+                    studentProfilePic.onerror = function() {
+                        this.src = "https://placehold.co/120x120/8e2de2/white?text=" + (firstStudent.first_name.charAt(0) || 'A');
+                    }
+                }
+                if (studentBattery) {
+                    studentBattery.textContent = firstStudent.battery + '%';
+                }
+                if (studentBatteryBar) {
+                    studentBatteryBar.style.width = firstStudent.battery + '%';
+                }
+            }
+        }
+
+        function showEmptyState() {
+            const emptyState = document.getElementById('empty-state');
+            const dashboardContent = document.getElementById('dashboard-content');
+            
+            if (emptyState) emptyState.classList.remove('hidden');
+            if (dashboardContent) dashboardContent.classList.add('hidden');
+        }
+
+        // Focus button
+        document.getElementById('focus-student-btn')?.addEventListener('click', () => {
+            if (isPlayingHistory && historyPolyline) {
+                map.fitBounds(historyPolyline.getBounds(), { padding: [100, 100] });
+            } else if (Object.keys(studentMarkers).length > 0) {
+                const bounds = L.latLngBounds(Object.values(students).map(s => s.coords));
+                map.fitBounds(bounds, { padding: [100, 100] });
+            }
+            
+            userSetView = true;
+            savedMapCenter = map.getCenter();
+            savedMapZoom = map.getZoom();
+        });
+
+        // Initialize on page load
+        window.onload = function() {
+            const profilePic = localStorage.getItem("profile_photo");
+            const profilePicElement = document.getElementById("profile-pic");
+            const firstName = localStorage.getItem("first_name") || 'P';
+            
+            if (profilePic && profilePic !== "null" && profilePic.trim() !== "") {
+                const cleanPic = profilePic.trim();
+                const picUrl = cleanPic.includes("../uploads/parent/") ? cleanPic : "../uploads/parent/" + cleanPic;
+                profilePicElement.src = picUrl;
+                profilePicElement.onerror = function() {
+                    this.src = `https://placehold.co/40x40/4a00e0/white?text=${firstName.charAt(0)}`;
+                };
+            } else {
+                profilePicElement.src = `https://placehold.co/40x40/4a00e0/white?text=${firstName.charAt(0)}`;
+            }
+            
+            // Load students and history
+            loadStudents();
+            loadStudentsHistory();
+            
+            // Reload periodically
+            setInterval(() => {
+                if (!isPlayingHistory) {
+                    loadStudents();
+                }
+            }, 5000);
+        }
+    </script>
+    <script src="../assets/js/auth.js"></script>
+    <script src="../assets/js/showNotif.js"></script>
+</body>
+</html>

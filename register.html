@@ -1,0 +1,436 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title> - Create Account</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome for Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        dark: {
+                            bg: '#120b1e', // Deep purple-black base
+                            card: '#1e162e', // Deep purple card base
+                            input: '#2d2445', // Lighter purple input
+                            border: '#5b4a8f' // Purple border
+                        },
+                        student: {
+                            main: '#a855f7', // Purple-500 (Brighter)
+                            glow: 'rgba(168, 85, 247, 0.5)'
+                        },
+                        parent: {
+                            main: '#3b82f6', // Blue-500
+                            glow: 'rgba(59, 130, 246, 0.5)'
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                    },
+                    animation: {
+                        'fade-in': 'fadeIn 0.5s ease-out forwards',
+                    },
+                    keyframes: {
+                        fadeIn: {
+                            '0%': { opacity: '0', transform: 'translateY(10px)' },
+                            '100%': { opacity: '1', transform: 'translateY(0)' },
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        body {
+            background-color: #120b1e; /* Match tailwind dark.bg */
+            background-image: 
+                radial-gradient(circle at 15% 25%, rgba(168, 85, 247, 0.25) 0%, transparent 40%),
+                radial-gradient(circle at 85% 75%, rgba(139, 92, 246, 0.15) 0%, transparent 40%);
+        }
+        
+        .glass-panel {
+            background-color: rgba(30, 22, 46, 0.85); /* More transparent, purpler */
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(139, 92, 246, 0.2); /* Purple border */
+            box-shadow: 0 0 50px rgba(88, 28, 135, 0.3); /* Deep purple shadow */
+        }
+
+        .form-input {
+            background-color: rgba(45, 36, 69, 0.6); /* Semi-transparent purple input */
+            border: 1px solid #5b4a8f;
+            transition: all 0.3s ease;
+        }
+        
+        .form-input::placeholder {
+            color: #9ca3af;
+        }
+
+        /* Student Focus State */
+        .student-active .form-input:focus {
+            border-color: #d8b4fe; /* Light purple */
+            box-shadow: 0 0 0 4px rgba(168, 85, 247, 0.25);
+            background-color: rgba(45, 36, 69, 0.9);
+        }
+
+        /* Parent Focus State */
+        .parent-active .form-input:focus {
+            border-color: #60a5fa; /* Light blue */
+            box-shadow: 0 0 0 4px rgba(59, 130, 246, 0.25);
+            background-color: rgba(45, 36, 69, 0.9);
+        }
+
+        .tab-btn {
+            transition: all 0.3s ease;
+            position: relative;
+            overflow: hidden;
+        }
+
+        /* Animated underline for tabs */
+        .tab-btn::after {
+            content: '';
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            width: 0;
+            height: 3px;
+            background-color: currentColor;
+            transition: all 0.3s ease;
+            transform: translateX(-50%);
+        }
+
+        .tab-btn.active::after {
+            width: 100%;
+        }
+
+        /* Custom Scrollbar for terms text area if needed */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1e162e; 
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #5b4a8f; 
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #7c6ab3; 
+        }
+    </style>
+</head>
+<body class="text-gray-200 flex items-center justify-center min-h-screen p-4 sm:p-6">
+
+    <div class="w-full max-w-2xl mx-auto animate-fade-in relative z-10">
+        
+        <!-- Header Section -->
+        <div class="text-center mb-8">
+            <h1 class="text-4xl md:text-5xl font-bold text-white tracking-tight drop-shadow-lg">
+                <span class="bg-clip-text text-transparent bg-gradient-to-r from-purple-400 via-fuchsia-400 to-purple-400">
+                    ASTANAV
+                </span>
+            </h1>
+            <p class="text-purple-200/70 mt-2 text-lg">Create your secure account today.</p>
+        </div>
+
+        <!-- Main Card -->
+        <div class="glass-panel rounded-2xl overflow-hidden student-active transition-colors duration-500" id="mainCard">
+            
+            <!-- Tab Navigation -->
+            <div class="flex border-b border-purple-800/30">
+                <button onclick="switchTab('student')" id="tab-student" 
+                        class="tab-btn active w-1/2 py-4 text-center font-semibold text-lg text-purple-400 hover:bg-purple-500/10 focus:outline-none">
+                    <i class="fa-solid fa-graduation-cap mr-2"></i> Student
+                </button>
+                <button onclick="switchTab('parent')" id="tab-parent" 
+                        class="tab-btn w-1/2 py-4 text-center font-semibold text-lg text-gray-500 hover:text-blue-400 hover:bg-blue-500/10 focus:outline-none">
+                    <i class="fa-solid fa-user-shield mr-2"></i> Parent
+                </button>
+            </div>
+
+            <div class="p-8 sm:p-10">
+                
+                <!-- Dynamic Form Container -->
+                <form id="registerForm" class="space-y-5">
+
+                    <input type="hidden" name="role" id="role">
+                    
+                    <!-- Shared Field: Full Name -->
+                    <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                        <div class="group">
+                            <label class="block text-sm font-medium text-purple-200/70 mb-1 ml-1 group-focus-within:text-white transition-colors">First Name</label>
+                            <input type="text" name="first_name" required placeholder="John"
+                                   class="form-input w-full px-4 py-3 rounded-lg text-white placeholder-gray-500 focus:outline-none">
+                        </div>
+                        <div class="group">
+                            <label class="block text-sm font-medium text-purple-200/70 mb-1 ml-1 group-focus-within:text-white transition-colors">Last Name</label>
+                            <input type="text" name="last_name" required placeholder="Doe"
+                                   class="form-input w-full px-4 py-3 rounded-lg text-white placeholder-gray-500 focus:outline-none">
+                        </div>
+                    </div>
+
+                    <!-- Variable Field: Student ID vs Phone -->
+                    <div id="student-only-field">
+                        <label class="block text-sm font-medium text-purple-200/70 mb-1 ml-1">Student Phone Number</label>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                <i class="fa-solid fa-id-card text-purple-400/50"></i>
+                            </div>
+                            <input type="text" name="student_phone_number" placeholder="+63"
+                                   class="form-input w-full pl-10 pr-4 py-3 rounded-lg text-white placeholder-gray-500 focus:outline-none">
+                        </div>
+                    </div>
+
+                    <div id="parent-only-field" class="hidden">
+                        <label class="block text-sm font-medium text-purple-200/70 mb-1 ml-1">Phone Number</label>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                <i class="fa-solid fa-phone text-blue-400/50"></i>
+                            </div>
+                            <input type="tel" name="parent_phone_number" placeholder="+63"
+                                   class="form-input w-full pl-10 pr-4 py-3 rounded-lg text-white placeholder-gray-500 focus:outline-none">
+                        </div>
+                    </div>
+
+                    <!-- Shared Field: Email -->
+                    <div>
+                        <label class="block text-sm font-medium text-purple-200/70 mb-1 ml-1">Email Address</label>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                <i class="fa-solid fa-envelope text-gray-500 group-focus-within:text-purple-400"></i>
+                            </div>
+                            <input type="email" name="email" required placeholder="name@example.com"
+                                   class="form-input w-full pl-10 pr-4 py-3 rounded-lg text-white placeholder-gray-500 focus:outline-none">
+                        </div>
+                    </div>
+
+                    <!-- Shared Field: Gender -->
+                    <div>
+                        <label class="block text-sm font-medium text-purple-200/70 mb-1 ml-1">Gender</label>
+                        <div class="relative">
+                            <select name="gender"
+                                   class="form-input w-full pl-10 pr-4 py-3 rounded-lg text-white placeholder-gray-500 focus:outline-none">
+                                <option value="male">Male</option>
+                                <option value="female">Female</option>
+                            </select>
+                        </div>
+                    </div>
+
+
+                    <!-- Shared Field: Password -->
+                    <div>
+                        <label class="block text-sm font-medium text-purple-200/70 mb-1 ml-1">Password</label>
+                        <div class="relative">
+                            <div class="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
+                                <i class="fa-solid fa-lock text-gray-500"></i>
+                            </div>
+                            <input type="password" name="password" id="password" required placeholder="••••••••"
+                                   class="form-input w-full pl-10 pr-4 py-3 rounded-lg text-white placeholder-gray-500 focus:outline-none">
+                            <button type="button" class="absolute inset-y-0 right-0 pr-3 flex items-center text-gray-400 hover:text-white toggle-password" data-target="password">
+                                    <i class="fas fa-eye"></i>
+                                </button>
+                        </div>
+                        <p class="text-xs text-purple-300/40 mt-1 text-right">Must be at least 8 characters</p>
+                    </div>
+
+                    <!-- Terms Checkbox 
+                    <div class="flex items-start pt-2">
+                        <input id="terms" type="checkbox" required
+                               class="h-4 w-4 mt-1 rounded border-purple-500/30 bg-purple-900/20 focus:ring-offset-gray-900 transition-colors cursor-pointer">
+                        <label for="terms" class="ml-2 block text-sm text-purple-200/60">
+                            I agree to the <a href="#" class="hover:underline transition-colors" id="terms-link">Terms of Service</a> and <a href="#" class="hover:underline transition-colors" id="privacy-link">Privacy Policy</a>.
+                        </label>
+                    </div>
+
+                    -->
+
+                    <!-- Submit Button -->
+                    <button type="submit" id="submit-btn"
+                            class="w-full font-bold py-4 px-4 rounded-xl text-white shadow-lg transform transition-all duration-300 hover:scale-[1.02] active:scale-[0.98] mt-4 flex items-center justify-center gap-2">
+                        <span>Create Account</span>
+                        <i class="fa-solid fa-arrow-right"></i>
+                    </button>
+
+                </form>
+
+                <!-- Footer Link -->
+                <p class="mt-8 text-center text-sm text-purple-300/50">
+                    Already have an account? 
+                    <a href="login.html" id="login-link" class="font-semibold hover:underline transition-colors text-purple-400">
+                        Log in here
+                    </a>
+                </p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const card = document.getElementById('mainCard');
+        const tabStudent = document.getElementById('tab-student');
+        const tabParent = document.getElementById('tab-parent');
+        
+        // Fields to toggle
+        const studentField = document.getElementById('student-only-field');
+        const parentField = document.getElementById('parent-only-field');
+        
+        // Interactive Elements
+        const submitBtn = document.getElementById('submit-btn');
+        //const termsLink = document.getElementById('terms-link');
+        //const privacyLink = document.getElementById('privacy-link');
+        const loginLink = document.getElementById('login-link');
+        //const termsCheckbox = document.getElementById('terms');
+        const passwordStrength = document.getElementById('password-strength');
+
+        let currentType = 'student';
+        document.getElementById('role').value = 'student';
+        function switchTab(type) {
+            currentType = type;            
+            if (type === 'student') {
+                // Style Update
+                card.classList.remove('parent-active');
+                card.classList.add('student-active');
+                
+                // Tab Active States
+                tabStudent.classList.add('active', 'text-purple-400');
+                tabStudent.classList.remove('text-gray-500');
+                
+                tabParent.classList.remove('active', 'text-blue-400');
+                tabParent.classList.add('text-gray-500');
+
+                // Field Visibility
+                studentField.classList.remove('hidden');
+                parentField.classList.add('hidden');
+
+                // Button Styling
+                updateColors('purple');
+
+                document.getElementById('role').value = 'student';
+
+            } else {
+                // Style Update
+                card.classList.remove('student-active');
+                card.classList.add('parent-active');
+
+                // Tab Active States
+                tabParent.classList.add('active', 'text-blue-400');
+                tabParent.classList.remove('text-gray-500');
+
+                tabStudent.classList.remove('active', 'text-purple-400');
+                tabStudent.classList.add('text-gray-500');
+
+                // Field Visibility
+                parentField.classList.remove('hidden');
+                studentField.classList.add('hidden');
+
+                // Button Styling
+                updateColors('blue');
+
+                document.getElementById('role').value = 'parent';
+            }
+        }
+
+        function updateColors(theme) {
+            if (theme === 'purple') {
+                // Button
+                submitBtn.className = "w-full font-bold py-4 px-4 rounded-xl text-white shadow-lg transform transition-all duration-300 hover:scale-[1.02] active:scale-[0.98] mt-4 flex items-center justify-center gap-2 bg-gradient-to-r from-purple-600 to-fuchsia-600 hover:shadow-purple-500/40";
+                // Links
+                //termsLink.className = "hover:underline transition-colors text-purple-400";
+                //privacyLink.className = "hover:underline transition-colors text-purple-400";
+                loginLink.className = "font-semibold hover:underline transition-colors text-purple-400";
+                //termsCheckbox.className = "h-4 w-4 mt-1 rounded border-purple-500/30 bg-purple-900/20 text-purple-600 focus:ring-purple-500 transition-colors cursor-pointer";
+            } else {
+                // Button
+                submitBtn.className = "w-full font-bold py-4 px-4 rounded-xl text-white shadow-lg transform transition-all duration-300 hover:scale-[1.02] active:scale-[0.98] mt-4 flex items-center justify-center gap-2 bg-blue-600 hover:bg-blue-700 hover:shadow-blue-500/30";
+                // Links
+                //termsLink.className = "hover:underline transition-colors text-blue-400";
+                //privacyLink.className = "hover:underline transition-colors text-blue-400";
+                loginLink.className = "font-semibold hover:underline transition-colors text-blue-400";
+                //termsCheckbox.className = "h-4 w-4 mt-1 rounded border-gray-500 bg-gray-700 text-blue-600 focus:ring-blue-500 transition-colors cursor-pointer";
+            }
+        }
+
+        // Initialize Styles
+        updateColors('purple');
+
+        // Toggle password visibility
+        document.querySelectorAll('.toggle-password').forEach(button => {
+            button.addEventListener('click', function() {
+                const targetId = this.getAttribute('data-target');
+                const input = document.getElementById(targetId);
+                const icon = this.querySelector('i');
+                
+                if (input.type === 'password') {
+                    input.type = 'text';
+                    icon.classList.remove('fa-eye');
+                    icon.classList.add('fa-eye-slash');
+                } else {
+                    input.type = 'password';
+                    icon.classList.remove('fa-eye-slash');
+                    icon.classList.add('fa-eye');
+                }
+            });
+        });
+
+
+        // Submit Form
+         document.getElementById('registerForm').addEventListener('submit', function(event) {
+            event.preventDefault();
+            const btnHtml = submitBtn.innerHTML;
+            submitBtn.innerHTML = '<i class="fa-solid fa-circle-notch fa-spin"></i> Processing...';
+            submitBtn.disabled = true;
+
+            const formData = new FormData(this);
+
+            fetch('controllers/verify.php', {
+                    method: 'POST',
+                    body: formData,
+                    enctype: 'multipart/form-data'
+                })
+                .then(response => response.json())
+                .then(data => {
+                    if (data.success === true) {
+                        showNotif('Details checked successfully! Please enter verification code', 'success');
+                        localStorage.setItem('otp', data.otp);
+                        localStorage.setItem('role', formData.get('role'));
+                        localStorage.setItem('first_name', formData.get('first_name'));
+                        localStorage.setItem('last_name', formData.get('last_name'));
+                        localStorage.setItem('email', formData.get('email'));
+                        localStorage.setItem('password', formData.get('password'));
+                        localStorage.setItem('student_phone_number', formData.get('student_phone_number'));
+                        localStorage.setItem('parent_phone_number', formData.get('parent_phone_number'));
+                        localStorage.setItem('gender', formData.get('gender'));
+                        // Reset button
+                        submitBtn.innerHTML = btnHtml;
+                        submitBtn.disabled = false;
+                        setTimeout(() => {
+                            window.location.href = 'verify.html?msg=Please enter verification code';
+                        }, 2000);
+                    } else {
+                        showNotif((data.error || 'Failed to verify account'), 'danger');
+                        // Reset button
+                        submitBtn.innerHTML = btnHtml;
+                        submitBtn.disabled = false;
+                    }
+                })
+                .catch(error => {
+                    console.error('Error:', error);
+                    showNotif('An error occurred while verifying student', 'danger');
+                    // Reset button
+                    submitBtn.innerHTML = btnHtml;
+                    submitBtn.disabled = false;
+                });
+
+        });
+    </script>
+
+    <script src="view/assets/js/showNotif.js"></script>
+</body>
+</html>
+
+
