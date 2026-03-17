@@ -366,8 +366,8 @@
              [15.625833, 121.149315],
              [15.625458, 121.148722],
              [15.625278, 121.148353],
-             [15.625481, 121.148015],
-             [15.625239, 121.147320]
+             [15.625681, 121.147902],
+             [15.62543, 121.14727]
         ]).addTo(map);
         
         polygon.bindPopup(`<p class="text-sm text-gray-700 mb-1">📍 Bongabon National High School</p>`);
@@ -426,7 +426,8 @@
                                     phone: student.phone_number,
                                     profile_photo: student.profile_photo,
                                     gender: student.gender,
-                                    battery: student.battery
+                                    battery: student.battery,
+                                    is_online: student.is_online
                                 };
                             }
                         });
@@ -480,7 +481,7 @@
                                      </div>`
                                 }
                             </div>
-                            <div class="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-green-500 rounded-full border-2 border-white"></div>
+                            <div class="absolute -bottom-0.5 -right-0.5 w-3 h-3 bg-${student.is_online === '1' ? 'green-500' : 'red-500 '} rounded-full border-2 border-white"></div>
                         </div>
                     `,
                     className: 'student-marker',
@@ -526,6 +527,7 @@
         document.getElementById('play-pause-btn').addEventListener('click', function() {
             const btn = this;
             const icon = btn.querySelector('i');
+            const student = Object.values(students)[0];
             
             if (!isPlayingHistory) {
                 // Start playing history
@@ -574,8 +576,8 @@
                 // Update status
                 document.getElementById('location-status').innerHTML = `
                     <span class="relative flex h-2 w-2">
-                      <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-green-400 opacity-75"></span>
-                      <span class="relative inline-flex rounded-full h-2 w-2 bg-green-500"></span>
+                      <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-${student.is_online === '1' ? 'green-400' : 'red-400'} opacity-75"></span>
+                      <span class="relative inline-flex rounded-full h-2 w-2 bg-${student.is_online === '1' ? 'green-500' : 'red-500'}"></span>
                     </span>
                     Tracking Active
                 `;
@@ -718,6 +720,7 @@
                 const studentProfilePic = document.querySelector('.dashboard-card #student-profile-pic');
                 const studentBattery = document.querySelector('.dashboard-card #battery-level');
                 const studentBatteryBar = document.querySelector('.dashboard-card #battery-bar');
+                const locationStatus = document.querySelector('.dashboard-card #location-status');
                 
                 if (studentNameElement) {
                     studentNameElement.textContent = firstStudent.name;
@@ -734,6 +737,19 @@
                 if (studentBatteryBar) {
                     studentBatteryBar.style.width = firstStudent.battery + '%';
                 }
+
+                // Update status
+                if (locationStatus) {
+                    locationStatus.innerHTML = `
+                        <span class="relative flex h-2 w-2">
+                          <span class="animate-ping absolute inline-flex h-full w-full rounded-full bg-${firstStudent.is_online === '1' ? 'green-400' : 'red-400'} opacity-75"></span>
+                          <span class="relative inline-flex rounded-full h-2 w-2 bg-${firstStudent.is_online === '1' ? 'green-500' : 'red-500'}"></span>
+                        </span>
+                        Tracking Active
+                    `;
+                }
+    
+           
             }
         }
 

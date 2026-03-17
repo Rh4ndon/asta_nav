@@ -22,7 +22,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
 
             if ($student) {
                 // Get all location history for this student, ordered by timestamp
-                $student_locations = getAllRecords('student_location', 'WHERE student_id = ' . $row['student_id'] . ' ORDER BY updated_at ASC');
+                $student_locations = getAllRecords('student_location', 'WHERE student_id = ' . $row['student_id'] . ' AND accuracy <= 10   ORDER BY updated_at ASC');
 
                 $location_history = array();
 
